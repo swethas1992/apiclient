@@ -23,7 +23,7 @@ type ConciseProblem struct {
 }
 
 func (cp ConciseProblem) Error() string {
-	return fmt.Sprintf("`%s` : `%s`", cp.Title, cp.Detail)
+	return fmt.Sprintf("%#q : %#q", cp.Title, cp.Detail)
 }
 
 // ActivateConfig holds the context of an endorsement activate/deactivate ELM API session

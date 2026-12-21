@@ -5,7 +5,6 @@ package common
 
 import (
 	"bytes"
-	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,11 +32,11 @@ func NewClient(a auth.IAuthenticator) *Client {
 // The client will use the provided IAuthenticator for requests, if it is not
 // nil.
 func NewInsecureTLSClient(a auth.IAuthenticator) *Client {
+	tlsCfg := auth.NewDefaultTLSConfig(nil)
+	tlsCfg.InsecureSkipVerify = true // nolint: gosec
+
 	transport := http.Transport{
-		TLSClientConfig: &tls.Config{
-			InsecureSkipVerify: true, // nolint: gosec
-			MinVersion:         tls.VersionTLS12,
-		},
+		TLSClientConfig: tlsCfg,
 	}
 
 	return NewClientWithTransport(a, &transport)
@@ -145,7 +144,7 @@ func (c Client) newRequest(method, uri string, body io.Reader) (*http.Request, e
 func (c Client) send(req *http.Request) (*http.Response, error) {
 	hc := &c.HTTPClient
 
-	res, err := hc.Do(req)
+	res, err := hc.Do(req) // nolint: gosec // HTTP client sends caller-configured URI
 	if err != nil {
 		return nil, err
 	}
