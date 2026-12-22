@@ -4,6 +4,7 @@
 package verification
 
 import (
+	"crypto/tls"
 	"net/http"
 	"testing"
 
@@ -163,6 +164,10 @@ func TestDiscoveryConfig_Setters_ok_misc(t *testing.T) {
 
 	err = cfg.SetCerts([]string{"/path/to/cert1.pem", "/path/to/cert2.pem"})
 	assert.NoError(t, err)
+
+	curves := []tls.CurveID{tls.SecP384r1MLKEM1024}
+	cfg.SetCurvePreferences(curves)
+	assert.Equal(t, curves, cfg.curvePreferences)
 
 	err = cfg.SetClient(common.NewClient(nil))
 	assert.NoError(t, err)

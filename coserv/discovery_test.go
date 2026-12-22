@@ -4,6 +4,7 @@
 package coserv
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"sync/atomic"
@@ -69,6 +70,13 @@ func TestDiscoveryConfig_SetCerts_Empty(t *testing.T) {
 	err := cfg.SetCerts([]string{})
 	assert.EqualError(t, err, "no CA certificate paths supplied")
 	assert.Nil(t, cfg.caCerts)
+}
+
+func TestDiscoveryConfig_SetCurvePreferences(t *testing.T) {
+	cfg := &DiscoveryConfig{}
+	curves := []tls.CurveID{tls.SecP384r1MLKEM1024}
+	cfg.SetCurvePreferences(curves)
+	assert.Equal(t, curves, cfg.curvePreferences)
 }
 
 func TestDiscoveryConfig_SetClient_Valid(t *testing.T) {

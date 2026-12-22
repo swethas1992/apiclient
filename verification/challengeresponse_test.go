@@ -4,6 +4,7 @@
 package verification
 
 import (
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -948,6 +949,10 @@ func TestChallengeResponseConfig_setters(t *testing.T) {
 
 	cfg.SetCerts(testCertPaths)
 	assert.EqualValues(t, testCertPaths, cfg.CACerts)
+
+	curves := []tls.CurveID{tls.SecP384r1MLKEM1024}
+	cfg.SetCurvePreferences(curves)
+	assert.Equal(t, curves, cfg.CurvePreferences)
 }
 
 func TestStaticEvidenceBuilder_BuildEvidence_ok(t *testing.T) {

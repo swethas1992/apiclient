@@ -4,6 +4,7 @@
 package verification
 
 import (
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -29,17 +30,18 @@ const (
 // ChallengeResponseConfig holds the configuration for one or more
 // challenge-response exchanges
 type ChallengeResponseConfig struct {
-	Nonce           []byte              // an explicit nonce supplied by the user
-	CACerts         []string            // paths to CA certs to be used in addition to system certs for TLS connections
-	NonceSz         uint                // the size of a nonce to be provided by server
-	EvidenceBuilder EvidenceBuilder     // Evidence generation logics supplied by the user
-	NewSessionURI   string              // URI of the "/newSession" endpoint
-	Client          *common.Client      // HTTP(s) client connection configuration
-	Wrap            CmwWrap             // when set, wrap the supplied evidence as a Conceptual Message Wrapper(CMW)
-	Auth            auth.IAuthenticator // when set, Auth supplies the Authorization header for requests
-	DeleteSession   bool                // explicitly DELETE the session object after we are done
-	UseTLS          bool                // use TLS for server connections
-	IsInsecure      bool                // allow insecure server connections (only matters when UseTLS is true)
+	Nonce            []byte              // an explicit nonce supplied by the user
+	CACerts          []string            // paths to CA certs to be used in addition to system certs for TLS connections
+	CurvePreferences []tls.CurveID       // optional TLS key exchange curve preferences
+	NonceSz          uint                // the size of a nonce to be provided by server
+	EvidenceBuilder  EvidenceBuilder     // Evidence generation logics supplied by the user
+	NewSessionURI    string              // URI of the "/newSession" endpoint
+	Client           *common.Client      // HTTP(s) client connection configuration
+	Wrap             CmwWrap             // when set, wrap the supplied evidence as a Conceptual Message Wrapper(CMW)
+	Auth             auth.IAuthenticator // when set, Auth supplies the Authorization header for requests
+	DeleteSession    bool                // explicitly DELETE the session object after we are done
+	UseTLS           bool                // use TLS for server connections
+	IsInsecure       bool                // allow insecure server connections (only matters when UseTLS is true)
 }
 
 // Blob wraps a base64 encoded value together with its media type
@@ -147,6 +149,12 @@ func (cfg *ChallengeResponseConfig) SetIsInsecure(val bool) {
 // SetCerts sets the CACerts parameter to the specified paths
 func (cfg *ChallengeResponseConfig) SetCerts(paths []string) {
 	cfg.CACerts = paths
+}
+
+// SetCurvePreferences sets the TLS key exchange curve preferences for HTTPS
+// connections. Passing nil or an empty slice restores the default hybrid curves.
+func (cfg *ChallengeResponseConfig) SetCurvePreferences(curves []tls.CurveID) {
+	cfg.CurvePreferences = append([]tls.CurveID(nil), curves...)
 }
 
 // SetClient sets the HTTP(s) client connection configuration
@@ -458,13 +466,13 @@ func (cfg *ChallengeResponseConfig) initClient() error {
 	}
 
 	if cfg.IsInsecure {
-		cfg.Client = common.NewInsecureTLSClient(cfg.Auth)
+		cfg.Client = common.NewInsecureTLSClientWithCurves(cfg.Auth, cfg.CurvePreferences)
 		return nil
 	}
 
 	var err error
 
-	cfg.Client, err = common.NewTLSClient(cfg.Auth, cfg.CACerts)
+	cfg.Client, err = common.NewTLSClientWithCurves(cfg.Auth, cfg.CACerts, cfg.CurvePreferences)
 
 	return err
 }

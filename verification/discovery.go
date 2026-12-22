@@ -4,6 +4,7 @@
 package verification
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,11 +18,12 @@ var discoveryMediaType = "application/vnd.veraison.discovery+json"
 
 // DiscoveryConfig holds the configuration for one or more retrievals from the discovery endpoint.
 type DiscoveryConfig struct {
-	caCerts      []string       // paths to CA certs to be used in addition to system certs for TLS connections
-	discoveryURI string         // URI of the discovery endpoint
-	client       *common.Client // HTTP(s) client connection configuration
-	useTLS       bool           // use TLS for server connections
-	isInsecure   bool           // allow insecure server connections (only matters when UseTLS is true)
+	caCerts          []string       // paths to CA certs to be used in addition to system certs for TLS connections
+	curvePreferences []tls.CurveID  // optional TLS key exchange curve preferences
+	discoveryURI     string         // URI of the discovery endpoint
+	client           *common.Client // HTTP(s) client connection configuration
+	useTLS           bool           // use TLS for server connections
+	isInsecure       bool           // allow insecure server connections (only matters when UseTLS is true)
 }
 
 type DiscoveryObject struct {
@@ -59,6 +61,12 @@ func (cfg *DiscoveryConfig) SetCerts(paths []string) error {
 	}
 	cfg.caCerts = paths
 	return nil
+}
+
+// SetCurvePreferences sets the TLS key exchange curve preferences for HTTPS
+// connections. Passing nil or an empty slice restores the default hybrid curves.
+func (cfg *DiscoveryConfig) SetCurvePreferences(curves []tls.CurveID) {
+	cfg.curvePreferences = append([]tls.CurveID(nil), curves...)
 }
 
 // SetClient sets the HTTP(s) client connection configuration
@@ -144,13 +152,13 @@ func (cfg *DiscoveryConfig) initClient() error {
 
 	if cfg.isInsecure {
 		// Ditto about the nil authenticator.
-		cfg.client = common.NewInsecureTLSClient(nil)
+		cfg.client = common.NewInsecureTLSClientWithCurves(nil, cfg.curvePreferences)
 		return nil
 	}
 
 	var err error
 
-	cfg.client, err = common.NewTLSClient(nil, cfg.caCerts)
+	cfg.client, err = common.NewTLSClientWithCurves(nil, cfg.caCerts, cfg.curvePreferences)
 
 	return err
 }

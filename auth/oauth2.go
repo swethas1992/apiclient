@@ -1,9 +1,10 @@
-// Copyright 2023 Contributors to the Veraison project.
+// Copyright 2023-2026 Contributors to the Veraison project.
 // SPDX-License-Identifier: Apache-2.0
 package auth
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,12 +17,13 @@ import (
 )
 
 type Oauth2Authenticator struct {
-	TokenURL     string
-	ClientID     string
-	ClientSecret string
-	Username     string
-	Password     string
-	CACerts      []string
+	TokenURL         string
+	ClientID         string
+	ClientSecret     string
+	Username         string
+	Password         string
+	CACerts          []string
+	CurvePreferences []tls.CurveID
 
 	Token *oauth2.Token
 }
@@ -34,10 +36,16 @@ func (o *Oauth2Authenticator) Configure(cfg map[string]interface{}) error {
 		Username     string                 `mapstructure:"username"`
 		Password     string                 `mapstructure:"password"`
 		CACerts      []string               `mapstructure:"ca_certs"`
+		TLSCurves    []string               `mapstructure:"tls_curves"`
 		Rest         map[string]interface{} `mapstructure:",remain"`
 	}{}
 
 	if err := mapstructure.Decode(cfg, &decoded); err != nil {
+		return err
+	}
+
+	curves, err := ParseCurvePreferences(decoded.TLSCurves)
+	if err != nil {
 		return err
 	}
 
@@ -47,6 +55,7 @@ func (o *Oauth2Authenticator) Configure(cfg map[string]interface{}) error {
 	o.Username = decoded.Username
 	o.Password = decoded.Password
 	o.CACerts = decoded.CACerts
+	o.CurvePreferences = curves
 
 	if err := o.validate(); err != nil {
 		return err
@@ -94,8 +103,8 @@ func (o *Oauth2Authenticator) obtainToken() (*oauth2.Token, error) {
 		},
 	}
 
-	if len(o.CACerts) > 0 {
-		transport, err := NewTLSTransport(o.CACerts)
+	if len(o.CACerts) > 0 || len(o.CurvePreferences) > 0 {
+		transport, err := NewTLSTransportWithCurves(o.CACerts, o.CurvePreferences)
 		if err != nil {
 			return nil, err
 		}

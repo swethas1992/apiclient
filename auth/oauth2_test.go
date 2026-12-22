@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/tls"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,6 +17,7 @@ func TestOauth2_Configure(t *testing.T) {
 		"username":      "user1",
 		"password":      "Passw0rd!",
 		"token_url":     "http://example.com",
+		"tls_curves":    []string{"SecP384r1MLKEM1024", "CurveP384"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "user1", oa2a.Username)
@@ -23,6 +25,17 @@ func TestOauth2_Configure(t *testing.T) {
 	assert.Equal(t, "myclient", oa2a.ClientID)
 	assert.Equal(t, "deadbeef", oa2a.ClientSecret)
 	assert.Equal(t, "http://example.com", oa2a.TokenURL)
+	assert.Equal(t, []tls.CurveID{tls.SecP384r1MLKEM1024, tls.CurveP384}, oa2a.CurvePreferences)
+
+	err = oa2a.Configure(map[string]interface{}{
+		"client_id":     "myclient",
+		"client_secret": "deadbeef",
+		"username":      "user1",
+		"password":      "Passw0rd!",
+		"token_url":     "http://example.com",
+		"tls_curves":    []string{"unknown-curve"},
+	})
+	require.ErrorContains(t, err, "unsupported TLS curve")
 
 	err = oa2a.Configure(map[string]interface{}{
 		"client_id":     "myclient",

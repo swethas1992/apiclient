@@ -6,6 +6,7 @@ package coserv
 import (
 	"crypto/ecdsa"
 	"crypto/rand"
+	"crypto/tls"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -205,6 +206,13 @@ func TestQueryConfig_SetCerts(t *testing.T) {
 	cfg := QueryConfig{}
 	_ = cfg.SetCerts(testCACerts)
 	assert.EqualValues(t, testCACerts, cfg.CACerts)
+}
+
+func TestQueryConfig_SetCurvePreferences(t *testing.T) {
+	cfg := QueryConfig{}
+	curves := []tls.CurveID{tls.SecP384r1MLKEM1024}
+	cfg.SetCurvePreferences(curves)
+	assert.Equal(t, curves, cfg.CurvePreferences)
 }
 
 func TestQueryConfig_initClient_no_tls(t *testing.T) {

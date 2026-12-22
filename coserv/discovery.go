@@ -4,6 +4,7 @@
 package coserv
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -30,12 +31,13 @@ type DiscoveryResult struct {
 
 // DiscoveryConfig holds configuration for fetching the CoSERV discovery document.
 type DiscoveryConfig struct {
-	caCerts      []string       // paths to CA certs added to system pool
-	discoveryURI string         // base URL of the CoSERV server (e.g., https://veraison.example)
-	client       *common.Client // optional preconfigured HTTP client
-	useTLS       bool           // whether the scheme is https (set automatically from URI)
-	isInsecure   bool           // skip TLS verification (only when useTLS == true)
-	cache        bool           // Enable HTTP caching of reponses (RFC 9111)
+	caCerts          []string       // paths to CA certs added to system pool
+	curvePreferences []tls.CurveID  // optional TLS key exchange curve preferences
+	discoveryURI     string         // base URL of the CoSERV server (e.g., https://veraison.example)
+	client           *common.Client // optional preconfigured HTTP client
+	useTLS           bool           // whether the scheme is https (set automatically from URI)
+	isInsecure       bool           // skip TLS verification (only when useTLS == true)
+	cache            bool           // Enable HTTP caching of reponses (RFC 9111)
 }
 
 // SetDiscoveryURI sets the base server URL. It must be absolute.
@@ -69,6 +71,12 @@ func (cfg *DiscoveryConfig) SetCerts(paths []string) error {
 	}
 	cfg.caCerts = paths
 	return nil
+}
+
+// SetCurvePreferences sets the TLS key exchange curve preferences for HTTPS
+// connections. Passing nil or an empty slice restores the default hybrid curves.
+func (cfg *DiscoveryConfig) SetCurvePreferences(curves []tls.CurveID) {
+	cfg.curvePreferences = append([]tls.CurveID(nil), curves...)
 }
 
 // SetClient uses a pre‑configured common.Client.
@@ -171,10 +179,10 @@ func (cfg *DiscoveryConfig) initClient() error {
 		if !cfg.useTLS {
 			cfg.client = common.NewClient(nil) // no authenticator, no TLS
 		} else if cfg.isInsecure {
-			cfg.client = common.NewInsecureTLSClient(nil)
+			cfg.client = common.NewInsecureTLSClientWithCurves(nil, cfg.curvePreferences)
 		} else {
 			var err error
-			if cfg.client, err = common.NewTLSClient(nil, cfg.caCerts); err != nil {
+			if cfg.client, err = common.NewTLSClientWithCurves(nil, cfg.caCerts, cfg.curvePreferences); err != nil {
 				return err
 			}
 		}

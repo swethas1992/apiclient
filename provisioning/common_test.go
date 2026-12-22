@@ -4,6 +4,7 @@
 package provisioning
 
 import (
+	"crypto/tls"
 	"net/http"
 	"testing"
 
@@ -63,6 +64,10 @@ func TestCommonConfig_setters(t *testing.T) {
 
 	cfg.SetCerts(testCertPaths)
 	assert.EqualValues(t, testCertPaths, cfg.caCerts)
+
+	curves := []tls.CurveID{tls.SecP384r1MLKEM1024}
+	cfg.SetCurvePreferences(curves)
+	assert.Equal(t, curves, cfg.curvePreferences)
 }
 
 func TestProvisioning_checkURI_not_absolute(t *testing.T) {

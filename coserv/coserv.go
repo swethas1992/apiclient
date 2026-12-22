@@ -5,6 +5,7 @@ package coserv
 
 import (
 	"bytes"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -29,12 +30,13 @@ const (
 
 // QueryConfig holds the configuration for executing CoSERV queries.
 type QueryConfig struct {
-	CACerts    []string            // CA certificate paths
-	Client     *common.Client      // custom HTTP client
-	Auth       auth.IAuthenticator // request authentication
-	UseTLS     bool                // whether to use TLS
-	IsInsecure bool                // skip TLS verification
-	Cache      bool                // Enable HTTP caching of reponses (RFC 9111)
+	CACerts          []string            // CA certificate paths
+	CurvePreferences []tls.CurveID       // optional TLS key exchange curve preferences
+	Client           *common.Client      // custom HTTP client
+	Auth             auth.IAuthenticator // request authentication
+	UseTLS           bool                // whether to use TLS
+	IsInsecure       bool                // skip TLS verification
+	Cache            bool                // Enable HTTP caching of reponses (RFC 9111)
 
 	RequestResponseURI *uritemplate.Template // URL template ending with "{query}"
 }
@@ -102,6 +104,12 @@ func (cfg *QueryConfig) SetCerts(paths []string) error {
 	}
 	cfg.CACerts = paths
 	return nil
+}
+
+// SetCurvePreferences sets the TLS key exchange curve preferences for HTTPS
+// connections. Passing nil or an empty slice restores the default hybrid curves.
+func (cfg *QueryConfig) SetCurvePreferences(curves []tls.CurveID) {
+	cfg.CurvePreferences = append([]tls.CurveID(nil), curves...)
 }
 
 // RunQueryForUnsignedResponse executes a query and expects an unsigned CBOR response. It returns
@@ -190,11 +198,11 @@ func (cfg *QueryConfig) initClient() error {
 		if !cfg.UseTLS {
 			cfg.Client = common.NewClient(cfg.Auth)
 		} else if cfg.IsInsecure {
-			cfg.Client = common.NewInsecureTLSClient(cfg.Auth)
+			cfg.Client = common.NewInsecureTLSClientWithCurves(cfg.Auth, cfg.CurvePreferences)
 			return nil
 		} else {
 			var err error
-			if cfg.Client, err = common.NewTLSClient(cfg.Auth, cfg.CACerts); err != nil {
+			if cfg.Client, err = common.NewTLSClientWithCurves(cfg.Auth, cfg.CACerts, cfg.CurvePreferences); err != nil {
 				return err
 			}
 		}

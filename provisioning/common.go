@@ -4,6 +4,7 @@
 package provisioning
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/url"
@@ -20,6 +21,8 @@ const (
 type CommonConfig struct {
 	// paths to CA certs to be used in addition to system certs for TLS connections
 	caCerts []string
+	// optional TLS key exchange curve preferences (defaults to auth.DefaultHybridCurvePreferences when empty)
+	curvePreferences []tls.CurveID
 	// HTTP(s) client connection configuration
 	client *common.Client
 	// when set, auth supplies the Authorization header for requests
@@ -65,6 +68,12 @@ func (cfg *CommonConfig) SetCerts(paths []string) {
 	cfg.caCerts = paths
 }
 
+// SetCurvePreferences sets the TLS key exchange curve preferences for HTTPS
+// connections. Passing nil or an empty slice restores the default hybrid curves.
+func (cfg *CommonConfig) SetCurvePreferences(curves []tls.CurveID) {
+	cfg.curvePreferences = append([]tls.CurveID(nil), curves...)
+}
+
 // SetURI sets the URI Parameter
 func (cfg *CommonConfig) SetURI(uri string) error {
 	scheme, err := checkURI(uri)
@@ -88,13 +97,13 @@ func (cfg *CommonConfig) initClient() error {
 	}
 
 	if cfg.isInsecure {
-		cfg.client = common.NewInsecureTLSClient(cfg.auth)
+		cfg.client = common.NewInsecureTLSClientWithCurves(cfg.auth, cfg.curvePreferences)
 		return nil
 	}
 
 	var err error
 
-	cfg.client, err = common.NewTLSClient(cfg.auth, cfg.caCerts)
+	cfg.client, err = common.NewTLSClientWithCurves(cfg.auth, cfg.caCerts, cfg.curvePreferences)
 
 	return err
 }
